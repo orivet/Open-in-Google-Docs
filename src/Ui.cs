@@ -330,7 +330,11 @@ namespace OpenInGoogleDocs
         {
             base.OnShown(e);
             timer.Start();
-            if (!toast) Activate();
+            if (toast) return;
+            // After an update Windows would open the app behind other windows.
+            TopMost = true;
+            TopMost = false;
+            Activate();
         }
 
         void Place()
