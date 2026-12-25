@@ -30,7 +30,8 @@ namespace OpenInGoogleDocs
 
     static class Fonts
     {
-        static readonly PrivateFontCollection Collection = new PrivateFontCollection();
+        // One collection per weight: Windows may change the family name, so fonts are not looked up by it.
+        static readonly Dictionary<Weight, PrivateFontCollection> Embedded = new Dictionary<Weight, PrivateFontCollection>();
         static readonly Dictionary<(Weight, float), Font> Cache = new Dictionary<(Weight, float), Font>();
 
         static Fonts()
@@ -42,7 +43,8 @@ namespace OpenInGoogleDocs
                     stream.Read(bytes, 0, bytes.Length);
                     var memory = Marshal.AllocCoTaskMem(bytes.Length); // GDI+ needs the font for the life of the process
                     Marshal.Copy(bytes, 0, memory, bytes.Length);
-                    Collection.AddMemoryFont(memory, bytes.Length);
+                    Embedded[weight] = new PrivateFontCollection();
+                    Embedded[weight].AddMemoryFont(memory, bytes.Length);
                 }
         }
 
@@ -57,14 +59,10 @@ namespace OpenInGoogleDocs
 
         static Font Create(Weight weight, float pixels)
         {
-            var name = "OGD Inter " + weight;
 #if TEST
-            return new Font(name, pixels, FontStyle.Regular, GraphicsUnit.Pixel); // Mono can't draw embedded fonts
+            return new Font("OGD Inter " + weight, pixels, FontStyle.Regular, GraphicsUnit.Pixel); // Mono can't draw embedded fonts
 #else
-            var family = Collection.Families.FirstOrDefault(f => f.Name == name);
-            return family != null
-                ? new Font(family, pixels, FontStyle.Regular, GraphicsUnit.Pixel)
-                : new Font("Segoe UI", pixels, weight == Weight.Medium ? FontStyle.Regular : FontStyle.Bold, GraphicsUnit.Pixel);
+            return new Font(Embedded[weight].Families[0], pixels, FontStyle.Regular, GraphicsUnit.Pixel);
 #endif
         }
     }
