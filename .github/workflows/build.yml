@@ -25,6 +25,18 @@ jobs:
         shell: pwsh
         run: ./tests/windows.ps1 -Setup "$PWD/Open-in-Google-Docs-Setup.exe" -Shots shots
 
+      # Needs the GitHub API, which limits shared runners, so a failure here doesn't stop the build.
+      - name: Update from the latest release
+        if: github.ref == 'refs/heads/main'
+        continue-on-error: true
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          dotnet build -c Release -o old -p:Version=0.0.1
+          Copy-Item old/OpenInGoogleDocs.exe old-setup.exe
+          ./tests/update.ps1 -Setup "$PWD/old-setup.exe" -Shots shots
+
       # Screenshots from real Windows go to the screenshots branch.
       - name: Publish screenshots
         if: always() && github.ref == 'refs/heads/main'
