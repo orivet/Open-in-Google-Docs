@@ -1,21 +1,22 @@
 """Draws the app and file-type icons into res/. Run from the repository root."""
-import io
+import io, math
 from PIL import Image, ImageDraw
 S = 1024
 def canvas():
     im = Image.new("RGBA", (S, S), (0, 0, 0, 0)); return im, ImageDraw.Draw(im)
 def app():
-    im, d = canvas(); u = S / 64; W, K = "#f5f6f8", "#17181b"
+    """The app mark: a page with an arrow leaving it. Keep in sync with Canvas.Mark in src/Ui.cs."""
+    im, d = canvas(); u = S / 64; W, K, w = "#f5f6f8", "#17181b", 6
     d.rounded_rectangle((0, 0, S - 1, S - 1), 20 * u, fill=W)
-    cx, cy, r, w = 32 * u, 37 * u, 13 * u, 6 * u
-    import math
-    for a in range(-44 * 4, 224 * 4 + 1):
-        t = math.radians(a / 4); x, y = cx + r * math.cos(t), cy + r * math.sin(t); d.ellipse((x - w / 2, y - w / 2, x + w / 2, y + w / 2), fill=K)
-    def line(*p):
-        d.line(p, fill=K, width=int(w))
-        for x, y in p: d.ellipse((x - w / 2, y - w / 2, x + w / 2, y + w / 2), fill=K)
-    top = 11 * u
-    line((cx, cy), (cx, top)); line((cx - 7 * u, top + 7 * u), (cx, top)); line((cx, top), (cx + 7 * u, top + 7 * u))
+    def dot(x, y): d.ellipse(((x - w / 2) * u, (y - w / 2) * u, (x + w / 2) * u, (y + w / 2) * u), fill=K)
+    def line(*points):
+        for (x0, y0), (x1, y1) in zip(points, points[1:]):
+            for i in range(401): dot(x0 + (x1 - x0) * i / 400, y0 + (y1 - y0) * i / 400)
+    def corner(cx, cy, start):
+        for i in range(361): a = math.radians(start + i / 4); dot(cx + 5 * math.cos(a), cy + 5 * math.sin(a))
+    line((31, 15), (22, 15)); corner(22, 20, 180); line((17, 20), (17, 44)); corner(22, 44, 90)
+    line((22, 49), (42, 49)); corner(42, 44, 0); line((47, 44), (47, 34))
+    line((31, 33), (49, 15)); line((39, 15), (49, 15), (49, 25))
     return im
 def tile(color, kind):
     """The orivet tile with a coloured glyph: grid, lines or frame."""

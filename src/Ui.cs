@@ -177,16 +177,24 @@ namespace OpenInGoogleDocs
 
         public void Circle(float cx, float cy, float r, Color color) => Box(cx - r, cy - r, r * 2, r * 2, r, color);
 
-        // The app mark: the orivet ring with a file leaving it upwards. lift moves the arrow.
+        // The app mark: a page with an arrow leaving it. lift moves the arrow along its diagonal.
         public void Mark(float x, float y, float size, float lift = 0)
         {
-            float u = size / 64;
+            float u = size / 64, pen = 6 * u;
+            var ink = Theme.Background;
             Box(x, y, size, size, 20 * u, Theme.Text);
-            float cx = x + 32 * u, cy = y + 37 * u;
-            Arc(cx, cy, 13 * u, -44, 268, Theme.Background, 6 * u);
-            float top = y + (11 - lift) * u;
-            Line(Theme.Background, 6 * u, (cx, cy), (cx, top));
-            Line(Theme.Background, 6 * u, (cx - 7 * u, top + 7 * u), (cx, top), (cx + 7 * u, top + 7 * u));
+
+            Line(ink, pen, (x + 31 * u, y + 15 * u), (x + 22 * u, y + 15 * u));
+            Arc(x + 22 * u, y + 20 * u, 5 * u, 180, 90, ink, pen);
+            Line(ink, pen, (x + 17 * u, y + 20 * u), (x + 17 * u, y + 44 * u));
+            Arc(x + 22 * u, y + 44 * u, 5 * u, 90, 90, ink, pen);
+            Line(ink, pen, (x + 22 * u, y + 49 * u), (x + 42 * u, y + 49 * u));
+            Arc(x + 42 * u, y + 44 * u, 5 * u, 0, 90, ink, pen);
+            Line(ink, pen, (x + 47 * u, y + 44 * u), (x + 47 * u, y + 34 * u));
+
+            float ax = x + lift * u, ay = y - lift * u;
+            Line(ink, pen, (ax + 31 * u, ay + 33 * u), (ax + 49 * u, ay + 15 * u));
+            Line(ink, pen, (ax + 39 * u, ay + 15 * u), (ax + 49 * u, ay + 15 * u), (ax + 49 * u, ay + 25 * u));
         }
 
         // value < 0 draws a running, indeterminate bar.
