@@ -71,7 +71,7 @@ namespace OpenInGoogleDocs
             {
                 current = null;
                 doneAt = Clock;
-                if (failures.Count > 0) SetHeight(108 + Math.Min(failures.Count, 3) * 52 + (failures.Count > 3 ? 20 : 0));
+                if (failures.Count > 0) SetHeight(108 + Math.Min(failures.Count, 3) * 52 + (failures.Count > 3 ? 30 : 0));
                 return;
             }
             SetHeight(116);
@@ -185,7 +185,7 @@ namespace OpenInGoogleDocs
                 c.Text(failure.Reason, X + 40, y + 20, W - 40, 12.5f, Weight.Medium, Theme.Red);
                 y += 52;
             }
-            if (failures.Count > 3) { c.Text($"and {failures.Count - 3} more", X + 40, y, W, 12.5f, Weight.Medium, Theme.Faint); y += 20; }
+            if (failures.Count > 3) { c.Text($"and {failures.Count - 3} more", X + 40, y, W, 12.5f, Weight.Medium, Theme.Faint); y += 30; }
             c.Button("Try again", X, y, 176, 40, Look.Primary, Retry, 14);
             c.Button("Close", X + 184, y, 176, 40, Look.Secondary, Close, 14);
         }
