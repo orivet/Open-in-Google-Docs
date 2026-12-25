@@ -1,47 +1,47 @@
 # Open in Google Docs
 
-Открывает файлы Word, Excel и PowerPoint сразу в Google Документах. Двойной клик по файлу, и через пару секунд в браузере готовый документ. Сам Google Drive открывать не нужно.
+Double-click a Word, Excel or PowerPoint file on Windows, and a couple of seconds later it's open in Google Docs, Sheets or Slides. No need to open Google Drive first.
 
-<img src="docs/main.png" width="360" alt="Окно программы: аккаунт Google, папка на Drive, последние загрузки">
+<img src="docs/main.png" width="360" alt="App window with the Google account, the Drive folder and recent uploads">
 
-## Установка
+## Install
 
-1. Скачай установщик на странице [Releases](../../releases/latest).
-2. Запусти и нажми «Установить». Права администратора не нужны.
-3. Войди в Google и выбери программу для своих типов файлов в открывшихся настройках Windows.
+1. Download the installer from [Releases](../../releases/latest).
+2. Run it and click **Install**. It doesn't need administrator rights.
+3. Sign in to Google, then pick the app for your file types in the Windows settings that open.
 
-Программа не подписана сертификатом, поэтому Windows может показать предупреждение SmartScreen: «Подробнее» → «Выполнить в любом случае».
+The app isn't code-signed, so Windows may show a SmartScreen warning. Click **More info**, then **Run anyway**.
 
-Нужна Windows 10 или 11.
+Requires Windows 10 or 11.
 
-## Как работает
+## How it works
 
-<img src="docs/upload.png" width="400" alt="Окошко загрузки с прогрессом">
+<img src="docs/upload.png" width="400" alt="Upload window with a progress bar">
 
-- Файл загружается в папку `Open in Google Docs` на твоём Drive и превращается в Таблицу, Документ или Презентацию.
-- Исходный файл на диске не меняется, правки из Google в него не возвращаются.
-- Неизменённый файл второй раз не загружается: откроется уже готовый документ.
-- Файлы можно перетащить в окно программы или на её ярлык, сразу несколько.
-- Обрыв связи не начинает загрузку заново.
+- The file goes to the `Open in Google Docs` folder on your Drive and becomes a Google spreadsheet, document or presentation.
+- The original file on your computer doesn't change, and edits made in Google don't come back to it.
+- A file that hasn't changed isn't uploaded twice: you get the document that's already there.
+- You can also drop files on the app window or its shortcut, several at a time.
+- If the connection drops, the upload picks up where it stopped.
 
-Форматы: `xlsx`, `xls`, `ods`, `csv`, `docx`, `doc`, `odt`, `rtf`, `pptx`, `ppt`, `odp`.
+Formats: `xlsx`, `xls`, `ods`, `csv`, `docx`, `doc`, `odt`, `rtf`, `pptx`, `ppt`, `odp`.
 
-## Доступ к Google
+## Google access
 
-Программа видит только те файлы на Drive, которые создала сама (`drive.file`). Своего сервера у неё нет, файлы идут с компьютера прямо в Google. Подробности в [политике конфиденциальности](PRIVACY.md).
+The app only sees Drive files it created itself (the `drive.file` scope). It has no server: files go straight from your computer to Google. See the [privacy policy](PRIVACY.md).
 
-Удаляется через «Установленные приложения» Windows. Доступ к Google при этом отзывается, документы на Drive остаются.
+Uninstall it from **Installed apps** in Windows. That also revokes its Google access. Your documents stay on Drive.
 
-## Сборка
+## Build
 
 ```
 dotnet build -c Release -o out
 ```
 
-Собранной так программе нужен свой OAuth-клиент Google типа Desktop app: она спросит JSON при первом запуске. В сборки из Releases ключ уже вшит.
+A build of your own needs its own Google OAuth client of the Desktop app type; the app asks for the JSON on first run. Builds in Releases already include one.
 
-Релиз собирает GitHub Actions по тегу `v*`, ключ берётся из секрета `OAUTH_CLIENT`.
+GitHub Actions publishes a release for every `v*` tag, taking the client from the `OAUTH_CLIENT` secret.
 
 ---
 
-Программа не связана с Google. Шрифт [Inter](https://rsms.me/inter/) распространяется по лицензии [OFL](res/OFL.txt).
+Not affiliated with Google. The [Inter](https://rsms.me/inter/) font is licensed under the [OFL](res/OFL.txt).
