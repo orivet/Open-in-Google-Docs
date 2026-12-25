@@ -14,8 +14,8 @@ def app():
             for i in range(401): dot(x0 + (x1 - x0) * i / 400, y0 + (y1 - y0) * i / 400)
     def corner(cx, cy, start):
         for i in range(361): a = math.radians(start + i / 4); dot(cx + 5 * math.cos(a), cy + 5 * math.sin(a))
-    line((31, 15), (22, 15)); corner(22, 20, 180); line((17, 20), (17, 44)); corner(22, 44, 90)
-    line((22, 49), (42, 49)); corner(42, 44, 0); line((47, 44), (47, 34))
+    line((30, 19), (21, 19)); corner(21, 24, 180); line((16, 24), (16, 43)); corner(21, 43, 90)
+    line((21, 48), (40, 48)); corner(40, 43, 0); line((45, 43), (45, 34))
     line((31, 33), (49, 15)); line((39, 15), (49, 15), (49, 25))
     return im
 def tile(color, kind):

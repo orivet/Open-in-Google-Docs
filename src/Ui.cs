@@ -191,13 +191,14 @@ namespace OpenInGoogleDocs
             var ink = Theme.Background;
             Box(x, y, size, size, 20 * u, Theme.Text);
 
-            Line(ink, pen, (x + 31 * u, y + 15 * u), (x + 22 * u, y + 15 * u));
-            Arc(x + 22 * u, y + 20 * u, 5 * u, 180, 90, ink, pen);
-            Line(ink, pen, (x + 17 * u, y + 20 * u), (x + 17 * u, y + 44 * u));
-            Arc(x + 22 * u, y + 44 * u, 5 * u, 90, 90, ink, pen);
-            Line(ink, pen, (x + 22 * u, y + 49 * u), (x + 42 * u, y + 49 * u));
-            Arc(x + 42 * u, y + 44 * u, 5 * u, 0, 90, ink, pen);
-            Line(ink, pen, (x + 47 * u, y + 44 * u), (x + 47 * u, y + 34 * u));
+            // The tip leaves the page's corner by the same 4 units upwards and to the right.
+            Line(ink, pen, (x + 30 * u, y + 19 * u), (x + 21 * u, y + 19 * u));
+            Arc(x + 21 * u, y + 24 * u, 5 * u, 180, 90, ink, pen);
+            Line(ink, pen, (x + 16 * u, y + 24 * u), (x + 16 * u, y + 43 * u));
+            Arc(x + 21 * u, y + 43 * u, 5 * u, 90, 90, ink, pen);
+            Line(ink, pen, (x + 21 * u, y + 48 * u), (x + 40 * u, y + 48 * u));
+            Arc(x + 40 * u, y + 43 * u, 5 * u, 0, 90, ink, pen);
+            Line(ink, pen, (x + 45 * u, y + 43 * u), (x + 45 * u, y + 34 * u));
 
             float ax = x + lift * u, ay = y - lift * u;
             Line(ink, pen, (ax + 31 * u, ay + 33 * u), (ax + 49 * u, ay + 15 * u));
