@@ -1,5 +1,4 @@
 using System;
-using System.Collections;
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.IO;
@@ -11,35 +10,34 @@ using System.Threading;
 
 namespace OpenInGoogleDocs
 {
-    // Finds newer releases on GitHub and installs them. A release asset is the ordinary installer.
+    // Finds newer releases on GitHub and installs them. An update is the ordinary installer.
     class Release
     {
-        const string Asset = "Open-in-Google-Docs-Setup.exe";
-        static readonly string Latest = App.Hook("OGD_UPDATES") ?? "https://api.github.com/repos/orivet/Open-in-Google-Docs/releases/latest";
+        // latest.json is attached to every release. The GitHub API would do too, but it allows
+        // only 60 requests an hour per IP address, and people behind a VPN share that.
+        static readonly string Releases = App.Hook("OGD_UPDATES") ?? "https://github.com/orivet/Open-in-Google-Docs/releases";
         static readonly string Installer = Path.Combine(Path.GetTempPath(), App.Id + "-update.exe");
 
         public string Version;
-        string url, sha256;
+        string sha256;
 
         // null when this version is the newest.
         public static Release Find()
         {
-            Dictionary<string, object> latestRelease;
-            using (var response = Get(Latest, default(CancellationToken)))
+            Dictionary<string, object> latest;
+            using (var response = Get(Releases + "/latest/download/latest.json", default(CancellationToken)))
             using (var reader = new StreamReader(response.GetResponseStream(), Encoding.UTF8))
-                latestRelease = Json.Object(reader.ReadToEnd());
+                latest = Json.Object(reader.ReadToEnd());
 
-            var version = latestRelease.Str("tag_name")?.TrimStart('v');
-            if (!System.Version.TryParse(version, out var latest) || latest <= System.Version.Parse(App.Version)) return null;
-            var asset = ((ArrayList)latestRelease["assets"]).Cast<Dictionary<string, object>>().FirstOrDefault(a => a.Str("name") == Asset);
-            if (asset == null) return null; // the release is still being built
-            return new Release { Version = version, url = asset.Str("browser_download_url"), sha256 = asset.Str("digest") };
+            var version = latest.Str("version");
+            return System.Version.Parse(version) > System.Version.Parse(App.Version)
+                ? new Release { Version = version, sha256 = latest.Str("sha256") } : null;
         }
 
         // Downloads the installer, checks it and starts it. The caller then closes the app.
         public void Install(CancellationToken cancel, Action<Progress> report)
         {
-            using (var response = Get(url, cancel))
+            using (var response = Get($"{Releases}/download/v{Version}/Open-in-Google-Docs-Setup.exe", cancel))
             using (cancel.Register(response.Close))
             using (var body = response.GetResponseStream())
             using (var file = File.Create(Installer))
@@ -53,7 +51,7 @@ namespace OpenInGoogleDocs
                     report(new Progress { Stage = Stage.Uploading, Sent = file.Length, Total = response.ContentLength });
                 }
             }
-            if ("sha256:" + Hash(Installer) != sha256)
+            if (Hash(Installer) != sha256)
             {
                 File.Delete(Installer);
                 throw new UserError("The update didn't download correctly. Try again.");

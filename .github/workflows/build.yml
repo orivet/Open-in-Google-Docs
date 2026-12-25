@@ -25,10 +25,8 @@ jobs:
         shell: pwsh
         run: ./tests/windows.ps1 -Setup "$PWD/Open-in-Google-Docs-Setup.exe" -Shots shots
 
-      # Needs the GitHub API, which limits shared runners, so a failure here doesn't stop the build.
       - name: Update from the latest release
         if: github.ref == 'refs/heads/main'
-        continue-on-error: true
         shell: pwsh
         env:
           GH_TOKEN: ${{ github.token }}
@@ -59,4 +57,6 @@ jobs:
           $file = [IO.File]::Open("$PWD/Open-in-Google-Docs-Setup.exe", 'Append')
           foreach ($part in $json, [BitConverter]::GetBytes([int]$json.Length), [Text.Encoding]::ASCII.GetBytes('OGD-OAUTH-CLIENT')) { $file.Write($part, 0, $part.Length) }
           $file.Close()
-          gh release create $env:GITHUB_REF_NAME Open-in-Google-Docs-Setup.exe --title "Open in Google Docs $($env:GITHUB_REF_NAME.Substring(1))" --generate-notes
+          # The app reads this file to find updates, see src/Release.cs
+          @{ version = $env:GITHUB_REF_NAME.Substring(1); sha256 = (Get-FileHash Open-in-Google-Docs-Setup.exe).Hash.ToLower() } | ConvertTo-Json | Set-Content latest.json
+          gh release create $env:GITHUB_REF_NAME Open-in-Google-Docs-Setup.exe latest.json --title "Open in Google Docs $($env:GITHUB_REF_NAME.Substring(1))" --generate-notes
