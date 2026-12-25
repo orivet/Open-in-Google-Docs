@@ -49,3 +49,14 @@ def save(im, name):
 all_ = {"app.ico": app(), "sheet.ico": tile("#16a34a", "sheet"), "doc.ico": tile("#4f6df5", "doc"), "slides.ico": tile("#ea7a17", "slides")}
 for n, im in all_.items():
     save(im, n)
+
+# macOS: the same pictures as .icns. The app icon follows Apple's grid, an 824 px tile with rounder corners in 1024 px.
+def mac(im):
+    tile = im.resize((824, 824), Image.LANCZOS)
+    shape = Image.new("L", (824 * 4, 824 * 4)); ImageDraw.Draw(shape).rounded_rectangle((0, 0, 824 * 4 - 1, 824 * 4 - 1), 185 * 4, fill=255)
+    icon = Image.new("RGBA", (S, S), (0, 0, 0, 0)); full = Image.new("RGBA", tile.size, "#f5f6f8"); full.alpha_composite(tile)
+    icon.paste(full, (100, 100), shape.resize(tile.size, Image.LANCZOS))
+    return icon
+mac(all_["app.ico"]).save("macos/Resources/AppIcon.icns")
+all_["app.ico"].save("macos/Resources/mark.icns")
+for name in ("sheet", "doc", "slides"): all_[name + ".ico"].save(f"macos/Resources/{name}.icns")

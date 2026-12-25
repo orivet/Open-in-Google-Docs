@@ -64,12 +64,17 @@ namespace OpenInGoogleDocs
                 ["name"] = name, ["mimeType"] = kind.GoogleMime, ["parents"] = new[] { folder }
             });
 
-            state.Remember(new Upload
+            // The upload may have taken minutes: keep an account or a folder changed meanwhile.
+            var now = State.Load();
+            if (now.Email == state.Email)
             {
-                Path = path, Stamp = stamp, Id = created.Str("id"), Name = info.Name,
-                Link = created.Str("webViewLink"), Time = DateTime.UtcNow
-            });
-            state.Save();
+                now.Remember(new Upload
+                {
+                    Path = path, Stamp = stamp, Id = created.Str("id"), Name = info.Name,
+                    Link = created.Str("webViewLink"), Time = DateTime.UtcNow
+                });
+                now.Save();
+            }
             return WithAccount(created.Str("webViewLink"), state);
         }
 

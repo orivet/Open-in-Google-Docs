@@ -9,7 +9,7 @@ permissions:
   contents: write
 
 jobs:
-  build:
+  windows:
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v4
@@ -44,19 +44,75 @@ jobs:
           git -c user.name=github-actions -c user.email=github-actions@users.noreply.github.com commit -qm "Screenshots for $GITHUB_SHA"
           git push -qf "https://x-access-token:${{ github.token }}@github.com/$GITHUB_REPOSITORY" screenshots
 
-      - name: Release
+      # The OAuth client is appended to the exe, see src/OAuthClient.cs
+      - name: Add the OAuth client
         if: startsWith(github.ref, 'refs/tags/v')
         shell: pwsh
         env:
           OAUTH_CLIENT: ${{ secrets.OAUTH_CLIENT }}
-          GH_TOKEN: ${{ github.token }}
         run: |
           if (-not ($env:OAUTH_CLIENT | ConvertFrom-Json).installed.client_id) { throw 'Secret OAUTH_CLIENT must hold the JSON of a Desktop app OAuth client' }
-          # The client is appended to the exe, see src/OAuthClient.cs
           $json = [Text.Encoding]::UTF8.GetBytes($env:OAUTH_CLIENT)
           $file = [IO.File]::Open("$PWD/Open-in-Google-Docs-Setup.exe", 'Append')
           foreach ($part in $json, [BitConverter]::GetBytes([int]$json.Length), [Text.Encoding]::ASCII.GetBytes('OGD-OAUTH-CLIENT')) { $file.Write($part, 0, $part.Length) }
           $file.Close()
-          # The app reads this file to find updates, see src/Release.cs
-          @{ version = $env:GITHUB_REF_NAME.Substring(1); sha256 = (Get-FileHash Open-in-Google-Docs-Setup.exe).Hash.ToLower() } | ConvertTo-Json | Set-Content latest.json
-          gh release create $env:GITHUB_REF_NAME Open-in-Google-Docs-Setup.exe latest.json --title "Open in Google Docs $($env:GITHUB_REF_NAME.Substring(1))" --generate-notes
+
+      - uses: actions/upload-artifact@v4
+        if: startsWith(github.ref, 'refs/tags/v')
+        with: { name: windows, path: Open-in-Google-Docs-Setup.exe, retention-days: 1 }
+
+  macos:
+    strategy:
+      fail-fast: false
+      matrix: { os: [macos-latest, macos-15-intel] }
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install, upload and update on a Mac
+        run: tests/macos.sh shots
+
+      - name: Publish screenshots
+        if: always() && github.ref == 'refs/heads/main' && matrix.os == 'macos-latest'
+        run: |
+          mkdir -p shots && cd shots && git init -q -b screenshots-macos && git add .
+          git -c user.name=github-actions -c user.email=github-actions@users.noreply.github.com commit -qm "Screenshots for $GITHUB_SHA"
+          git push -qf "https://x-access-token:${{ github.token }}@github.com/$GITHUB_REPOSITORY" screenshots-macos
+
+      - name: Build for both processors
+        if: matrix.os == 'macos-latest'
+        env:
+          OAUTH_CLIENT: ${{ startsWith(github.ref, 'refs/tags/v') && secrets.OAUTH_CLIENT || '' }}
+        run: |
+          if [ "$GITHUB_REF_TYPE" = tag ]; then
+            printf %s "$OAUTH_CLIENT" > "$RUNNER_TEMP/client.json"
+            plutil -extract installed.client_id raw -o /dev/null "$RUNNER_TEMP/client.json"
+            macos/build.sh "${GITHUB_REF_NAME#v}" out "$RUNNER_TEMP/client.json"
+          else
+            macos/build.sh 1.0.0 out
+          fi
+
+      - uses: actions/upload-artifact@v4
+        if: startsWith(github.ref, 'refs/tags/v') && matrix.os == 'macos-latest'
+        with: { name: macos, path: out/Open-in-Google-Docs.dmg, retention-days: 1 }
+
+  release:
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: [windows, macos]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with: { merge-multiple: true }
+
+      # The apps read latest.json to find updates, see src/Release.cs and macos/Sources/System.swift
+      - name: Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          version=${GITHUB_REF_NAME#v}
+          sha() { sha256sum "$1" | cut -d' ' -f1; }
+          jq -n --arg v "$version" --arg w "$(sha Open-in-Google-Docs-Setup.exe)" --arg m "$(sha Open-in-Google-Docs.dmg)" \
+            '{version: $v, sha256: $w, macos: {sha256: $m}}' > latest.json
+          gh release create "$GITHUB_REF_NAME" Open-in-Google-Docs-Setup.exe Open-in-Google-Docs.dmg latest.json --title "Open in Google Docs $version" --generate-notes
