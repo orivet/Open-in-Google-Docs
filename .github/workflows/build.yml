@@ -1,0 +1,50 @@
+name: build
+
+on:
+  push:
+    branches: [main]
+    tags: ['v*']
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Build
+        shell: pwsh
+        run: |
+          $version = if ($env:GITHUB_REF -like 'refs/tags/v*') { $env:GITHUB_REF_NAME.Substring(1) } else { '1.0.0' }
+          dotnet build -c Release -o out -p:Version=$version
+          Copy-Item out/OpenInGoogleDocs.exe Open-in-Google-Docs-Setup.exe
+
+      - name: Install and uninstall on Windows
+        shell: pwsh
+        run: ./tests/windows.ps1 -Setup "$PWD/Open-in-Google-Docs-Setup.exe" -Shots shots
+
+      # Screenshots from real Windows go to the screenshots branch.
+      - name: Publish screenshots
+        if: always() && github.ref == 'refs/heads/main'
+        shell: bash
+        run: |
+          cd shots && git init -q -b screenshots && git add . 
+          git -c user.name=github-actions -c user.email=github-actions@users.noreply.github.com commit -qm "Screenshots for $GITHUB_SHA"
+          git push -qf "https://x-access-token:${{ github.token }}@github.com/$GITHUB_REPOSITORY" screenshots
+
+      - name: Release
+        if: startsWith(github.ref, 'refs/tags/v')
+        shell: pwsh
+        env:
+          OAUTH_CLIENT: ${{ secrets.OAUTH_CLIENT }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if (-not ($env:OAUTH_CLIENT | ConvertFrom-Json).installed.client_id) { throw 'Secret OAUTH_CLIENT must hold the JSON of a Desktop app OAuth client' }
+          # The client is appended to the exe, see src/OAuthClient.cs
+          $json = [Text.Encoding]::UTF8.GetBytes($env:OAUTH_CLIENT)
+          $file = [IO.File]::Open("$PWD/Open-in-Google-Docs-Setup.exe", 'Append')
+          foreach ($part in $json, [BitConverter]::GetBytes([int]$json.Length), [Text.Encoding]::ASCII.GetBytes('OGD-OAUTH-CLIENT')) { $file.Write($part, 0, $part.Length) }
+          $file.Close()
+          gh release create $env:GITHUB_REF_NAME Open-in-Google-Docs-Setup.exe --title "Open in Google Docs $($env:GITHUB_REF_NAME.Substring(1))" --generate-notes
