@@ -1,0 +1,32 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net48</TargetFramework>
+    <OutputType>WinExe</OutputType>
+    <LangVersion>latest</LangVersion>
+    <AssemblyName>OpenInGoogleDocs</AssemblyName>
+    <RootNamespace>OpenInGoogleDocs</RootNamespace>
+    <Title>Open in Google Docs</Title>
+    <AssemblyTitle>Open in Google Docs</AssemblyTitle>
+    <Product>Open in Google Docs</Product>
+    <Company>orivet</Company>
+    <Version>1.0.0</Version>
+    <ApplicationIcon>res/app.ico</ApplicationIcon>
+    <ApplicationManifest>app.manifest</ApplicationManifest>
+    <DebugType>none</DebugType>
+    <Optimize>true</Optimize>
+    <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
+    <GenerateSupportedRuntime>false</GenerateSupportedRuntime>
+    <IncludeSourceRevisionInInformationalVersion>false</IncludeSourceRevisionInInformationalVersion>
+    <DefineConstants Condition="'$(TestHooks)'=='1'">$(DefineConstants);TEST</DefineConstants>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="src/*.cs" />
+    <EmbeddedResource Include="res/*.ttf;res/*.ico" LogicalName="%(Filename)%(Extension)" />
+    <PackageReference Include="Microsoft.NETFramework.ReferenceAssemblies" Version="1.0.3" PrivateAssets="all" />
+    <Reference Include="System.Windows.Forms" />
+    <Reference Include="System.Drawing" />
+    <Reference Include="System.Web.Extensions" />
+    <Reference Include="System.Security" />
+    <Reference Include="Microsoft.CSharp" />
+  </ItemGroup>
+</Project>
