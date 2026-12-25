@@ -45,7 +45,7 @@ namespace OpenInGoogleDocs
                     if (closing) return;
                     taken = true;
                     Add(files);
-                    if (current == null) Next();
+                    if (started > 0 && current == null) Next(); // before the first start OnShown picks up the queue
                 }));
             }
             catch (InvalidOperationException) { } // the window isn't created yet or is already closed

@@ -57,11 +57,12 @@ Stop-Process $p
 Start-Process $app; $p = Window 'OpenInGoogleDocs'; Shot '4-main'; Stop-Process $p; Start-Sleep 1
 
 # --- opening files without a key gives a clear error; the second launch hands its file to the first ---
-$files = 'a.xlsx', 'b.docx' | ForEach-Object { "$env:TEMP\$_" }; $files | ForEach-Object { Set-Content $_ 'x' }
+$files = 'a.xlsx', 'b.docx', 'c.pptx', 'd.xls', 'e.csv' | ForEach-Object { "$env:TEMP\$_" }; $files | ForEach-Object { Set-Content $_ 'x' }
 $hasKey = Test-Path "$dir\client.json"
 if (-not $hasKey) {
-    $files | ForEach-Object { Start-Process $app "`"$_`"" }; Start-Sleep 5; Shot '5-upload-error'
-    Check 'one upload window for two launches' (@(Get-Process OpenInGoogleDocs).Count -eq 1)
+    $files | ForEach-Object { Start-Process $app "`"$_`"" }; Start-Sleep 7; Shot '5-upload-error'
+    Check 'one upload window for five launches' (@(Get-Process OpenInGoogleDocs).Count -eq 1)
+    Check 'every file was processed once' (@(Select-String -Path "$dir\errors.log" -Pattern 'UserError: The Google key is missing').Count -eq $files.Count)
     Stop-Process -Name OpenInGoogleDocs; Start-Sleep 1
 }
 
