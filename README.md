@@ -46,4 +46,4 @@ GitHub Actions publishes a release for every `v*` tag, taking the client from th
 
 ---
 
-Not affiliated with Google. The [Inter](https://rsms.me/inter/) font is licensed under the [OFL](res/OFL.txt).
+[MIT License](LICENSE). Not affiliated with Google. The [Inter](https://rsms.me/inter/) font is licensed under the [OFL](res/OFL.txt).
