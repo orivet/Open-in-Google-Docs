@@ -12,6 +12,7 @@ namespace OpenInGoogleDocs
     {
         public const string Name = "Open in Google Docs";
         public const string Id = "OpenInGoogleDocs";
+        public const string Page = "https://github.com/orivet/Open-in-Google-Docs";
         public static readonly string Version = System.Reflection.Assembly.GetExecutingAssembly().GetName().Version.ToString(3);
 
         public static readonly string Exe = System.Reflection.Assembly.GetEntryAssembly().Location;
@@ -126,6 +127,7 @@ namespace OpenInGoogleDocs
         public string Email { get; set; }
         public string UserName { get; set; }
         public string Folder { get; set; }
+        public string FolderName { get; set; }
         public List<Upload> Uploads { get; set; } = new List<Upload>();
 
         static string FilePath => System.IO.Path.Combine(App.Dir, "state.json");

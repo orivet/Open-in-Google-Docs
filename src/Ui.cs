@@ -103,28 +103,29 @@ namespace OpenInGoogleDocs
             return path;
         }
 
+        const float LineHeight = 1.45f, CapHeight = 0.727f; // CapHeight is Inter's
+
         // Returns the text height. lines > 1 allows wrapping.
         public float Text(string text, float x, float y, float w, float size, Weight weight, Color color, Align align = Align.Left, int lines = 1)
         {
             var font = Fonts.Get(weight, size * s);
-            float line = size * 1.45f;
+            var rows = lines == 1 ? new List<string> { text } : Wrap(text, font, w * s, lines);
+            float ascent = font.Size * font.FontFamily.GetCellAscent(FontStyle.Regular) / font.FontFamily.GetEmHeight(FontStyle.Regular);
             using (var format = (StringFormat)StringFormat.GenericTypographic.Clone())
             using (var brush = new SolidBrush(color))
             {
                 format.Alignment = align == Align.Center ? StringAlignment.Center : align == Align.Right ? StringAlignment.Far : StringAlignment.Near;
                 format.Trimming = StringTrimming.EllipsisCharacter;
-                format.FormatFlags = lines == 1 ? StringFormatFlags.NoWrap : 0;
-                if (lines == 1)
-                {
-                    G.DrawString(text, font, brush, new RectangleF(x * s, y * s, w * s, line * s), format);
-                    return line;
-                }
-                var wrapped = Wrap(text, font, w * s, lines);
                 format.FormatFlags = StringFormatFlags.NoWrap;
-                for (int i = 0; i < wrapped.Count; i++)
-                    G.DrawString(wrapped[i], font, brush, new RectangleF(x * s, (y + i * line) * s, w * s, line * s), format);
-                return wrapped.Count * line;
+                for (int i = 0; i < rows.Count; i++)
+                {
+                    // Capitals sit in the middle of the line, with the baseline on a whole pixel.
+                    float middle = (y + (i + 0.5f) * size * LineHeight) * s;
+                    float baseline = (float)Math.Round(middle + font.Size * CapHeight / 2);
+                    G.DrawString(rows[i], font, brush, new RectangleF(x * s, baseline - ascent, w * s, font.Size * 2), format);
+                }
             }
+            return rows.Count * size * LineHeight;
         }
 
         List<string> Wrap(string text, Font font, float width, int max)
@@ -152,12 +153,12 @@ namespace OpenInGoogleDocs
             float hover = window.Hot(text + x + ":" + y, new RectangleF(x, y, w, h), click, enter);
             if (look == Look.Link)
             {
-                Text(text, x, y + (h - size * 1.45f) / 2, w, size, Weight.SemiBold, Theme.Mix(Theme.Subtle, Theme.Text, hover), Align.Center);
+                Text(text, x, y + (h - size * LineHeight) / 2, w, size, Weight.SemiBold, Theme.Mix(Theme.Subtle, Theme.Text, hover), Align.Center);
                 return;
             }
             var primary = look == Look.Primary;
             Box(x, y, w, h, h >= 44 ? 12 : 10, primary ? Theme.Mix(Theme.Text, Theme.TextHover, hover) : Theme.Mix(Theme.Muted, Theme.MutedHover, hover));
-            Text(text, x + 8, y + (h - size * 1.45f) / 2, w - 16, size, Weight.SemiBold, primary ? Theme.Background : Theme.Text, Align.Center);
+            Text(text, x + 8, y + (h - size * LineHeight) / 2, w - 16, size, Weight.SemiBold, primary ? Theme.Background : Theme.Text, Align.Center);
         }
 
         // A clickable area with no look of its own; returns how hovered it is.
@@ -275,7 +276,10 @@ namespace OpenInGoogleDocs
         protected float Clock;                 // seconds since opening
         protected CancellationTokenSource Work; // current background work
         readonly bool toast;
-        readonly System.Windows.Forms.Timer timer = new System.Windows.Forms.Timer { Interval = 15 };
+        // Full speed only while something moves. At rest the window repaints once a second, for messages that expire.
+        const int Fast = 15, Rest = 1000;
+        readonly System.Windows.Forms.Timer timer = new System.Windows.Forms.Timer { Interval = Fast };
+        float awakeUntil;
         readonly System.Diagnostics.Stopwatch watch = System.Diagnostics.Stopwatch.StartNew();
         readonly Dictionary<string, float> hover = new Dictionary<string, float>();
         List<(string id, RectangleF area, Action click, bool enter)> targets = new List<(string, RectangleF, Action, bool)>();
@@ -303,6 +307,7 @@ namespace OpenInGoogleDocs
 
         protected abstract void Render(Canvas c);
         protected virtual void Animate(float dt) { }
+        protected virtual bool Moving => false; // true while something on the window moves by itself
 
         protected override bool ShowWithoutActivation => toast;
 
@@ -368,6 +373,14 @@ namespace OpenInGoogleDocs
             }
             Cursor = over != null ? Cursors.Hand : Cursors.Default;
             Invalidate();
+            timer.Interval = Moving || Clock < awakeUntil ? Fast : Rest;
+        }
+
+        // Something changed: draw it now and give hover effects time to finish.
+        protected void Wake()
+        {
+            awakeUntil = (float)watch.Elapsed.TotalSeconds + 0.5f;
+            timer.Interval = Fast;
         }
 
         protected override void OnPaint(PaintEventArgs e)
@@ -401,8 +414,19 @@ namespace OpenInGoogleDocs
         string TargetAt(PointF point) => targets.LastOrDefault(t => t.area.Contains(point)).id;
         PointF Logical(Point point) => new PointF(point.X / scale, point.Y / scale);
 
-        protected override void OnMouseMove(MouseEventArgs e) { base.OnMouseMove(e); mouse = Logical(e.Location); }
-        protected override void OnMouseLeave(EventArgs e) { base.OnMouseLeave(e); mouse = new PointF(-1, -1); }
+        protected override void OnMouseMove(MouseEventArgs e)
+        {
+            base.OnMouseMove(e);
+            var before = TargetAt(mouse);
+            mouse = Logical(e.Location);
+            if (TargetAt(mouse) != before) Wake();
+        }
+        protected override void OnMouseLeave(EventArgs e)
+        {
+            base.OnMouseLeave(e);
+            mouse = new PointF(-1, -1);
+            Wake();
+        }
 
         protected override void OnMouseDown(MouseEventArgs e)
         {
@@ -416,6 +440,7 @@ namespace OpenInGoogleDocs
             var id = TargetAt(Logical(e.Location));
             if (id != null && id == pressed) targets.Last(t => t.id == id).click();
             pressed = null;
+            Wake();
         }
 
         protected override void OnKeyDown(KeyEventArgs e)
@@ -423,6 +448,7 @@ namespace OpenInGoogleDocs
             base.OnKeyDown(e);
             if (e.KeyCode == Keys.Escape) Close();
             if (e.KeyCode == Keys.Enter) targets.FirstOrDefault(t => t.enter).click?.Invoke();
+            Wake();
         }
 
         protected override void OnFormClosed(FormClosedEventArgs e)
@@ -475,7 +501,7 @@ namespace OpenInGoogleDocs
 
         protected void Post(Action action)
         {
-            try { BeginInvoke(action); }
+            try { BeginInvoke((Action)(() => { action(); Wake(); })); }
             catch (InvalidOperationException) { } // the window is already closed
         }
     }

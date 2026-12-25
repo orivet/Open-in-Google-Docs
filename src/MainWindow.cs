@@ -12,22 +12,27 @@ namespace OpenInGoogleDocs
     class MainWindow : Window
     {
         const float X = 24, W = 432;
+
+        // What the app is waiting for. Starting one of these replaces the other.
+        enum Busy { No, SignIn, OpenFolder, ChooseFolder, Update }
+
         State state;
-        bool signedIn, hasKey, waiting, opening, dropping, checking, updating;
+        Busy busy;
+        bool signedIn, hasKey, dropping, checking;
+        int defaults;
         Release update;
         Progress download = new Progress();
         float downloaded;
-        int defaults;
-        string notice;
-        bool noticeBad;
-        float noticeUntil;
+        Note note, updateNote; // note is about the account or folder, updateNote takes the place of "Check for updates"
+
+        class Note { public string Text; public bool Bad; public float Until; }
 
         public MainWindow() : base(480, 620)
         {
             Reload();
             AllowDrop = true;
             // Uploads and Windows settings change in other windows.
-            Activated += (_, __) => Reload();
+            Activated += (_, __) => { Reload(); Wake(); };
             Shown += (_, __) => { Release.CleanUp(); CheckForUpdates(quiet: true); };
         }
 
@@ -39,7 +44,29 @@ namespace OpenInGoogleDocs
             defaults = Setup.DefaultCount();
         }
 
-        void Notify(string text, bool bad = false) { notice = text; noticeBad = bad; noticeUntil = Clock + 6; }
+        Note Say(string text, bool bad = false) => new Note { Text = text, Bad = bad, Until = Clock + 6 };
+        bool Shows(Note n) => n != null && Clock < n.Until;
+
+        void Do(Busy what, Action<Google> work, Func<string> success = null)
+        {
+            busy = what;
+            note = null;
+            Background(cancel => work(new Google(cancel)), problem =>
+            {
+                busy = Busy.No;
+                Reload();
+                if (problem != null) note = Say(problem, true);
+                else if (success != null) note = Say(success());
+                if (what != Busy.OpenFolder) Activate(); // back from the browser
+            });
+        }
+
+        void Cancel() { Work.Cancel(); busy = Busy.No; }
+
+        void SignIn() => Do(Busy.SignIn, google => google.SignIn(), () => "Files now go to the Drive of " + state.Email);
+        void SignOut() => Do(Busy.No, _ => Google.SignOut());
+        void OpenFolder() => Do(Busy.OpenFolder, google => App.Open(google.FolderLink()));
+        void ChooseFolder() => Do(Busy.ChooseFolder, google => google.ChooseFolder(), () => "Files now go to " + state.FolderName);
 
         void CheckForUpdates(bool quiet)
         {
@@ -51,53 +78,29 @@ namespace OpenInGoogleDocs
                 checking = false;
                 update = found ?? update;
                 if (quiet) return;
-                if (problem != null) Notify(problem, true);
-                else if (update == null) Notify("You have the latest version, " + App.Version);
+                if (problem != null) updateNote = Say(problem, true);
+                else if (update == null) updateNote = Say("You have the latest version");
             });
         }
 
         void InstallUpdate()
         {
-            updating = true;
+            busy = Busy.Update;
             downloaded = 0;
             download = new Progress();
             Background(cancel => update.Install(cancel, p => Post(() => download = p)), problem =>
             {
-                updating = false;
-                if (problem == null) Close(); else Notify(problem, true);
+                busy = Busy.No;
+                if (problem == null) Close(); else updateNote = Say(problem, true);
             });
         }
+
+        protected override bool Moving => busy == Busy.Update || dropping;
 
         protected override void Animate(float dt)
         {
             float value = download.Total > 0 ? (float)download.Sent / download.Total : 0;
             downloaded += (value - downloaded) * Math.Min(1, dt * 10);
-        }
-
-        void SignIn()
-        {
-            waiting = true;
-            Background(cancel => new Google(cancel).SignIn(), problem =>
-            {
-                waiting = false;
-                Reload();
-                if (problem != null) Notify(problem, true); else Notify("Files now go to the Drive of " + state.Email);
-                Activate();
-            });
-        }
-
-        void SignOut() => Background(_ => Google.SignOut(), problem => { Reload(); if (problem != null) Notify(problem, true); });
-
-        void OpenFolder()
-        {
-            if (opening) return;
-            opening = true;
-            Background(cancel => App.Open(new Google(cancel).FolderLink()), problem =>
-            {
-                opening = false;
-                Reload();
-                if (problem != null) Notify(problem, true);
-            });
         }
 
         void PickKey()
@@ -106,7 +109,7 @@ namespace OpenInGoogleDocs
             {
                 if (dialog.ShowDialog(this) != DialogResult.OK) return;
                 try { OAuthClient.Import(dialog.FileName); Reload(); }
-                catch (UserError e) { Notify(e.Message, true); }
+                catch (UserError e) { note = Say(e.Message, true); }
             }
         }
 
@@ -119,25 +122,12 @@ namespace OpenInGoogleDocs
         // Uploads run in the small corner window, the same one that takes files from Explorer.
         static void Send(IEnumerable<string> files) => Process.Start(App.Exe, string.Join(" ", files.Select(f => "\"" + f + "\"")));
 
-        void Share()
-        {
-            using (var dialog = new SaveFileDialog
-            {
-                FileName = App.Name + " Setup.exe", Filter = "Installer|*.exe", Title = "Save the installer",
-                InitialDirectory = Environment.GetFolderPath(Environment.SpecialFolder.DesktopDirectory)
-            })
-            {
-                if (dialog.ShowDialog(this) != DialogResult.OK) return;
-                try { OAuthClient.WriteShareable(dialog.FileName); Notify("The installer is ready. Your Google sign-in isn't in it"); }
-                catch (Exception e) when (e is IOException || e is UnauthorizedAccessException) { Notify("Can't save the file: " + e.Message, true); }
-            }
-        }
-
         protected override void OnDragEnter(DragEventArgs e)
         {
             base.OnDragEnter(e);
             dropping = e.Data.GetDataPresent(DataFormats.FileDrop);
             e.Effect = dropping ? DragDropEffects.Copy : DragDropEffects.None;
+            Wake();
         }
         protected override void OnDragLeave(EventArgs e) { base.OnDragLeave(e); dropping = false; }
         protected override void OnDragDrop(DragEventArgs e)
@@ -150,28 +140,36 @@ namespace OpenInGoogleDocs
         protected override void Render(Canvas c)
         {
             c.Mark(X, 13, 22);
-            c.Text(App.Name, X + 32, 14, 260, 14, Weight.SemiBold, Theme.Text);
-            c.Text(App.Version, X + 40 + c.Width(App.Name, 14, Weight.SemiBold), 14.7f, 80, 13, Weight.Medium, Theme.Faint);
+            c.Text(App.Name, X + 32, 13.85f, 260, 14, Weight.SemiBold, Theme.Text);
+            c.Text(App.Version, X + 40 + c.Width(App.Name, 14, Weight.SemiBold), 13.85f + 0.725f, 80, 13, Weight.Medium, Theme.Faint);
 
-            Account(c, 60);
-            Row(c, 144, "Drive folder", "My Drive / " + App.Name, opening ? "Opening…" : "Open", signedIn ? OpenFolder : (Action)null);
-            Row(c, 212, "Double-click", DefaultsText(), "Set up", App.OpenDefaultApps);
-            Recent(c, 296);
+            Account(c, 56);
+            Folder(c, 124);
+            Row(c, 192, "Double-click", DefaultsText(), ("Set up", Look.Secondary, App.OpenDefaultApps));
+            Recent(c, 274);
 
-            c.Button("Choose files", X, 514, W, 48, Look.Primary, PickFiles, enter: true);
-            if (notice != null && Clock < noticeUntil)
-                c.Text(notice, X, 578, W, 13, Weight.Medium, noticeBad ? Theme.Red : Theme.Green, Align.Center);
-            else
-            {
-                float share = c.Width("Share this app", 13, Weight.SemiBold), exit = c.Width("Sign out", 13, Weight.SemiBold);
-                if (hasKey) c.Button("Share this app", X - 8, 572, share + 16, 32, Look.Link, Share, 13);
-                if (update != null) c.Button("Update to " + update.Version, 175, 572, 130, 32, Look.Secondary, InstallUpdate, 13);
-                else if (checking) c.Text("Checking…", X, 578, W, 13, Weight.SemiBold, Theme.Faint, Align.Center);
-                else c.Button("Check for updates", 170, 572, 140, 32, Look.Link, () => CheckForUpdates(quiet: false), 13);
-                if (signedIn) c.Button("Sign out", X + W - exit - 8, 572, exit + 16, 32, Look.Link, SignOut, 13);
-            }
-            if (updating) Updating(c);
+            if (Shows(note)) c.Text(note.Text, X, 484, W, 13, Weight.Medium, note.Bad ? Theme.Red : Theme.Green, Align.Center);
+            c.Button("Choose files", X, 512, W, 48, Look.Primary, PickFiles, enter: true);
+            Footer(c, 572);
+
+            if (busy == Busy.Update) Updating(c);
             else if (dropping) Drop(c);
+        }
+
+        void Account(Canvas c, float y)
+        {
+            if (busy == Busy.SignIn) Row(c, y, "Waiting for your browser", "Pick an account and allow access", ("Cancel", Look.Secondary, Cancel));
+            else if (!hasKey) Row(c, y, "No Google key", "Add client_secret….json from Google Cloud", ("Add", Look.Primary, PickKey));
+            else if (!signedIn) Row(c, y, "Not signed in", "Sign in to upload files", ("Sign in", Look.Primary, SignIn));
+            else Row(c, y, state.UserName ?? "Google", state.Email, ("Switch", Look.Secondary, SignIn), ("Sign out", Look.Secondary, SignOut));
+        }
+
+        void Folder(Canvas c, float y)
+        {
+            if (busy == Busy.ChooseFolder) Row(c, y, "Waiting for your browser", "Pick a folder on your Drive", ("Cancel", Look.Secondary, Cancel));
+            else if (!signedIn) Row(c, y, "Drive folder", App.Name);
+            else Row(c, y, "Drive folder", state.FolderName ?? App.Name,
+                (busy == Busy.OpenFolder ? "Opening…" : "Open", Look.Secondary, OpenFolder), ("Change", Look.Secondary, ChooseFolder));
         }
 
         string DefaultsText() =>
@@ -179,31 +177,33 @@ namespace OpenInGoogleDocs
             defaults == FileKind.Main.Length ? "On for Word, Excel and PowerPoint" :
             $"On for {defaults} of {FileKind.Main.Length} file types";
 
-        void Account(Canvas c, float y)
+        // A card with a title, a line of text and buttons on the right.
+        void Row(Canvas c, float y, string title, string text, params (string label, Look look, Action click)[] buttons)
         {
-            c.Box(X, y, W, 76, 18, Theme.Card);
-            var name = signedIn ? state.UserName ?? state.Email ?? "Google" : waiting ? "Waiting for your browser" : hasKey ? "Not signed in" : "No Google key";
-            var text = signedIn && !waiting ? state.Email : waiting ? "Pick an account and allow access" : hasKey ? "Sign in to upload files" : "Add client_secret….json from Google Cloud";
-            if (waiting) c.Spinner(X + 38, y + 38, 15, Clock);
-            else
-            {
-                c.Circle(X + 38, y + 38, 22, signedIn ? Theme.Text : Theme.Muted);
-                c.Text(signedIn ? name.Substring(0, 1).ToUpper() : "?", X + 16, y + 25, 44, 18, Weight.Bold, signedIn ? Theme.Background : Theme.Subtle, Align.Center);
-            }
-            c.Text(name, X + 74, y + 17, 230, 15, Weight.SemiBold, Theme.Text);
-            c.Text(text, X + 74, y + 39, 230, 13, Weight.Medium, Theme.Subtle);
-            if (waiting) c.Button("Cancel", X + W - 112, y + 20, 96, 36, Look.Secondary, () => { Work.Cancel(); waiting = false; }, 13);
-            else if (!hasKey) c.Button("Add", X + W - 112, y + 20, 96, 36, Look.Primary, PickKey, 13);
-            else c.Button(signedIn ? "Switch" : "Sign in", X + W - 112, y + 20, 96, 36, signedIn ? Look.Secondary : Look.Primary, SignIn, 13);
+            const float height = 60, button = 84, gap = 8, side = 12;
+            c.Box(X, y, W, height, 14, Theme.Card);
+            float left = X + W - side + gap - buttons.Length * (button + gap);
+            for (int i = 0; i < buttons.Length; i++)
+                c.Button(buttons[i].label, left + i * (button + gap), y + side, button, height - 2 * side, buttons[i].look, buttons[i].click, 13);
+
+            float width = left - 12 - (X + 16);
+            c.Text(title, X + 16, y + 10.5f, width, 14, Weight.SemiBold, Theme.Text);
+            c.Text(text, X + 16, y + 30.5f, width, 13, Weight.Medium, Theme.Subtle);
         }
 
-        void Row(Canvas c, float y, string title, string text, string action, Action click)
+        void Footer(Canvas c, float y)
         {
-            c.Box(X, y, W, 60, 14, Theme.Card);
-            c.Text(title, X + 16, y + 10, 290, 14, Weight.SemiBold, Theme.Text);
-            c.Text(text, X + 16, y + 31, 290, 13, Weight.Medium, Theme.Subtle);
-            if (click != null) c.Button(action, X + W - 112, y + 12, 96, 36, Look.Secondary, click, 13);
+            Link(c, "GitHub", X, y, () => App.Open(App.Page));
+            const float right = X + W;
+            if (Shows(updateNote)) c.Text(updateNote.Text, X + 70, y + 6.6f, W - 70, 13, Weight.Medium, updateNote.Bad ? Theme.Red : Theme.Green, Align.Right);
+            else if (checking) c.Text("Checking…", X + 70, y + 6.6f, W - 70, 13, Weight.SemiBold, Theme.Faint, Align.Right);
+            else if (update != null) c.Button("Update to " + update.Version, right - 130, y, 130, 32, Look.Secondary, InstallUpdate, 13);
+            else Link(c, "Check for updates", right - c.Width("Check for updates", 13, Weight.SemiBold), y, () => CheckForUpdates(quiet: false));
         }
+
+        // x is where the text starts; the clickable area is a little wider.
+        static void Link(Canvas c, string text, float x, float y, Action click) =>
+            c.Button(text, x - 8, y, c.Width(text, 13, Weight.SemiBold) + 16, 32, Look.Link, click, 13);
 
         void Recent(Canvas c, float y)
         {
@@ -211,9 +211,9 @@ namespace OpenInGoogleDocs
             var items = state.Uploads.Take(4).ToList();
             if (items.Count == 0)
             {
-                c.Box(X, y + 28, W, 164, 14, Theme.Card);
-                c.Text("Nothing here yet", X, y + 86, W, 14, Weight.SemiBold, Theme.Soft, Align.Center);
-                c.Text("Drop a file here or double-click it in Explorer", X, y + 108, W, 13, Weight.Medium, Theme.Faint, Align.Center);
+                c.Box(X, y + 28, W, 172, 14, Theme.Card);
+                c.Text("Nothing here yet", X, y + 92, W, 14, Weight.SemiBold, Theme.Soft, Align.Center);
+                c.Text("Drop a file here or double-click it in Explorer", X, y + 114, W, 13, Weight.Medium, Theme.Faint, Align.Center);
                 return;
             }
             for (int i = 0; i < items.Count; i++)
@@ -223,8 +223,8 @@ namespace OpenInGoogleDocs
                 float hover = c.Area("recent" + item.Id, X - 8, top, W + 16, 42, () => App.Open(Google.WithAccount(item.Link, state)));
                 c.Box(X - 8, top, W + 16, 42, 10, Color.FromArgb((int)(15 * hover), Color.White));
                 c.FileIcon(FileKind.For(item.Name), X, top + 9, 24);
-                c.Text(item.Name, X + 36, top + 11, 290, 14, Weight.Medium, Theme.Text);
-                c.Text(Ago(item.Time), X + W - 100, top + 11, 100, 13, Weight.Medium, Theme.Faint, Align.Right);
+                c.Text(item.Name, X + 36, top + 10.85f, 290, 14, Weight.Medium, Theme.Text);
+                c.Text(Ago(item.Time), X + W - 100, top + 11.6f, 100, 13, Weight.Medium, Theme.Faint, Align.Right);
             }
         }
 
@@ -245,7 +245,7 @@ namespace OpenInGoogleDocs
             c.Mark(204, 200, 72, (float)Math.Sin(Clock * 5) * 1.5f);
             c.Text("Downloading " + update.Version, X, 294, W, 20, Weight.Bold, Theme.Text, Align.Center);
             c.Bar(X + 48, 346, W - 96, 6, download.Total > 0 ? downloaded : -1, Clock);
-            c.Button("Cancel", 190, 372, 100, 32, Look.Link, () => { Work.Cancel(); updating = false; }, 13);
+            c.Button("Cancel", 190, 372, 100, 32, Look.Link, Cancel, 13);
         }
 
         void Drop(Canvas c)

@@ -55,7 +55,7 @@ namespace OpenInGoogleDocs
             // The same unchanged file is already on Drive: open that document.
             var known = state.Uploads.FirstOrDefault(u =>
                 u.Stamp == stamp && string.Equals(u.Path, path, StringComparison.OrdinalIgnoreCase));
-            if (known != null && IsAlive(known.Id)) return WithAccount(known.Link, state);
+            if (known != null && Alive(known.Id) != null) return WithAccount(known.Link, state);
 
             var folder = EnsureFolder(state);
             var name = FreeName(Path.GetFileNameWithoutExtension(path), folder);
@@ -78,7 +78,7 @@ namespace OpenInGoogleDocs
             // ReadWrite: the file may be open in another program.
             using (var file = OpenShared(path))
             {
-                var start = Request("POST", Api + "/upload/drive/v3/files?uploadType=resumable&fields=id,webViewLink");
+                var start = Request("POST", Api + "/upload/drive/v3/files?uploadType=resumable&supportsAllDrives=true&fields=id,webViewLink");
                 start.Headers["X-Upload-Content-Type"] = mime;
                 start.Headers["X-Upload-Content-Length"] = file.Length.ToString();
                 WriteJson(start, meta);
@@ -162,7 +162,12 @@ namespace OpenInGoogleDocs
 
         string EnsureFolder(State state)
         {
-            if (state.Folder != null && IsAlive(state.Folder)) return state.Folder;
+            var current = state.Folder == null ? null : Alive(state.Folder);
+            if (current != null)
+            {
+                state.FolderName = current.Str("name");
+                return state.Folder;
+            }
 
             // The folder may already exist: from another computer or an earlier install.
             var id = Find($"mimeType = '{FolderMime}' and name = '{FolderName}' and trashed = false");
@@ -174,8 +179,24 @@ namespace OpenInGoogleDocs
                 id = ReadJson(create).Str("id");
             }
             state.Folder = id;
+            state.FolderName = FolderName;
             state.Save();
             return id;
+        }
+
+        // Google's own file picker. A folder picked there becomes available to the app; the rest of Drive stays hidden.
+        public void ChooseFolder()
+        {
+            var answer = Authorize(("prompt", "consent"), ("trigger_onepick", "true"), ("allow_folder_selection", "true"),
+                ("mimetypes", FolderMime), ("login_hint", State.Load().Email ?? ""));
+            if (!answer.TryGetValue("picked_file_ids", out var picked) || picked == "") throw new UserError("No folder was chosen.");
+            var folder = Alive(picked.Split(',')[0]);
+            if (folder?.Str("mimeType") != FolderMime) throw new UserError("That's not a folder. Choose a folder.");
+
+            var state = State.Load();
+            state.Folder = folder.Str("id");
+            state.FolderName = folder.Str("name");
+            state.Save();
         }
 
         public string FolderLink()
@@ -195,17 +216,22 @@ namespace OpenInGoogleDocs
 
         string Find(string query)
         {
-            var found = ReadJson(Request("GET", Api + "/drive/v3/files?pageSize=1&fields=files(id)&q=" + Uri.EscapeDataString(query)));
+            var found = ReadJson(Request("GET", Api + "/drive/v3/files?pageSize=1&supportsAllDrives=true&includeItemsFromAllDrives=true&fields=files(id)&q=" + Uri.EscapeDataString(query)));
             var files = found["files"] as System.Collections.ArrayList;
             return files == null || files.Count == 0 ? null : ((Dictionary<string, object>)files[0]).Str("id");
         }
 
         static string Escape(string value) => value.Replace("\\", "\\\\").Replace("'", "\\'");
 
-        bool IsAlive(string id)
+        // The file's details, or null if it was deleted or moved to the trash.
+        Dictionary<string, object> Alive(string id)
         {
-            try { return !Equals(ReadJson(Request("GET", Api + "/drive/v3/files/" + id + "?fields=trashed"))["trashed"], true); }
-            catch (GoogleError e) when (e.Status == 404) { return false; }
+            try
+            {
+                var file = ReadJson(Request("GET", Api + "/drive/v3/files/" + id + "?supportsAllDrives=true&fields=id,name,mimeType,trashed"));
+                return Equals(file["trashed"], true) ? null : file;
+            }
+            catch (GoogleError e) when (e.Status == 404) { return null; }
         }
 
         // Makes a browser with several accounts open the document under the right one.
@@ -232,26 +258,32 @@ namespace OpenInGoogleDocs
             SignIn();
         }
 
-        public void SignIn()
+        public void SignIn() => Authorize(("prompt", "consent select_account"));
+
+        // Opens a Google page in the browser and waits for its answer. Every such trip ends in a new token.
+        Dictionary<string, string> Authorize(params (string, string)[] options)
         {
             var client = OAuthClient.Load() ?? throw new UserError("The Google key is missing. Open the app and add it.");
             Report(Stage.WaitingForSignIn);
             string verifier = Random(), expected = Random(), challenge;
             using (var sha = SHA256.Create()) challenge = Base64Url(sha.ComputeHash(Encoding.ASCII.GetBytes(verifier)));
 
+            Dictionary<string, string> answer;
             Dictionary<string, object> token;
             var listener = new TcpListener(IPAddress.Loopback, 0);
             listener.Start();
             try
             {
                 var redirect = "http://127.0.0.1:" + ((IPEndPoint)listener.LocalEndpoint).Port;
-                App.Open((client.Str("auth_uri") ?? "https://accounts.google.com/o/oauth2/auth") + "?" + Form(
+                App.Open("https://accounts.google.com/o/oauth2/v2/auth?" + Form(new[]
+                {
                     ("client_id", client.Str("client_id")), ("redirect_uri", redirect), ("response_type", "code"),
                     ("scope", Scope), ("code_challenge", challenge), ("code_challenge_method", "S256"),
-                    ("state", expected), ("access_type", "offline"), ("prompt", "consent select_account")));
-                var code = WaitForCode(listener, expected);
+                    ("state", expected), ("access_type", "offline")
+                }.Concat(options).ToArray()));
+                answer = WaitForAnswer(listener, expected);
                 Report(Stage.Connecting);
-                token = Token(("grant_type", "authorization_code"), ("code", code),
+                token = Token(("grant_type", "authorization_code"), ("code", answer["code"]),
                     ("redirect_uri", redirect), ("code_verifier", verifier));
             }
             finally { listener.Stop(); }
@@ -266,6 +298,7 @@ namespace OpenInGoogleDocs
             state.Email = user.Str("emailAddress");
             state.UserName = user.Str("displayName");
             state.Save();
+            return answer;
         }
 
         public static void SignOut()
@@ -274,7 +307,7 @@ namespace OpenInGoogleDocs
             File.Delete(TokenPath);
             var state = State.Load();
             state.Email = state.UserName = null;
-            state.Folder = null;
+            state.Folder = state.FolderName = null;
             state.Uploads.Clear();
             state.Save();
             if (refresh == null) return;
@@ -287,7 +320,7 @@ namespace OpenInGoogleDocs
             catch (WebException) { } // offline: the app stays listed in the Google account, but the token is gone from here
         }
 
-        string WaitForCode(TcpListener listener, string expected)
+        Dictionary<string, string> WaitForAnswer(TcpListener listener, string expected)
         {
             for (var deadline = DateTime.UtcNow.AddMinutes(10); DateTime.UtcNow < deadline;)
             {
@@ -303,12 +336,12 @@ namespace OpenInGoogleDocs
 
                     var query = Query(line);
                     if (!query.TryGetValue("state", out var state) || state != expected) { Page(stream, false); continue; }
-                    bool ok = query.TryGetValue("code", out var code);
+                    bool ok = query.ContainsKey("code");
                     Page(stream, ok);
-                    return ok ? code : throw new UserError("Google sign-in was cancelled.");
+                    return ok ? query : throw new UserError("Cancelled in the browser.");
                 }
             }
-            throw new UserError("Google sign-in timed out.");
+            throw new UserError("Timed out waiting for the browser.");
         }
 
         static void Page(Stream stream, bool ok)
@@ -316,7 +349,7 @@ namespace OpenInGoogleDocs
             var body = Encoding.UTF8.GetBytes("<!doctype html><meta charset=utf-8><title>" + App.Name + @"</title><style>
 body{margin:0;height:100vh;display:grid;place-items:center;background:#17181b;color:#f5f6f8;font:14.5px Inter,'Segoe UI',sans-serif}
 main{background:#202226;border-radius:18px;padding:40px 56px;text-align:center}h1{font-size:20px;margin:0 0 8px}p{margin:0;color:#8f949e}</style><main><h1>"
-                + (ok ? "You're signed in" : "Sign-in didn't finish") + "</h1><p>"
+                + (ok ? "Done" : "Google didn't finish") + "</h1><p>"
                 + (ok ? "You can close this tab." : "Go back to the app and try again.") + "</p></main>");
             var head = Encoding.ASCII.GetBytes("HTTP/1.1 200 OK\r\nContent-Type: text/html; charset=utf-8\r\nContent-Length: "
                 + body.Length + "\r\nConnection: close\r\n\r\n");

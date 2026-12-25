@@ -21,6 +21,7 @@ Requires Windows 10 or 11.
 - The file goes to the `Open in Google Docs` folder on your Drive and becomes a Google spreadsheet, document or presentation.
 - The original file on your computer doesn't change, and edits made in Google don't come back to it.
 - A file that hasn't changed isn't uploaded twice: you get the document that's already there.
+- To use another folder on your Drive, click **Change** in the app window.
 - You can also drop files on the app window or its shortcut, several at a time.
 - If the connection drops, the upload picks up where it stopped.
 - The app updates itself: when a new release is out, the app window offers to install it.
@@ -29,7 +30,7 @@ Formats: `xlsx`, `xls`, `ods`, `csv`, `docx`, `doc`, `odt`, `rtf`, `pptx`, `ppt`
 
 ## Google access
 
-The app only sees Drive files it created itself (the `drive.file` scope). It has no server: files go straight from your computer to Google. It also asks GitHub whether there is a newer release. See the [privacy policy](PRIVACY.md).
+The app only sees Drive files it created itself and a folder you pick for it (the `drive.file` scope). It has no server: files go straight from your computer to Google. It also asks GitHub whether there is a newer release. See the [privacy policy](PRIVACY.md).
 
 Uninstall it from **Installed apps** in Windows. That also revokes its Google access. Your documents stay on Drive.
 

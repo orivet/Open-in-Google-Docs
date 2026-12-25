@@ -4,7 +4,7 @@ Open in Google Docs uploads files you choose from your computer to your own Goog
 
 ## Google data the app uses
 
-- **Drive files created by the app itself.** It uploads them, checks that they still exist and looks up its own folder. It can't see any other files on your Drive.
+- **Drive files created by the app itself, and a folder if you pick one for it.** It uploads files, checks that they still exist and looks up its folder. It can't see anything else on your Drive.
 - **Your account name and email address**, to show where your files go.
 
 ## Where it is stored

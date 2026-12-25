@@ -16,7 +16,11 @@ foreach ($folder in $desktop, $menu) { Check "shortcut in $folder" ($shell.Creat
 Stop-Process $p
 
 # --- app window ---
-Start-Process $app; $p = Window 'OpenInGoogleDocs'; Shot '4-main'; Stop-Process $p; Start-Sleep 1
+Start-Process $app; $p = Window 'OpenInGoogleDocs'; Start-Sleep 3; Shot '4-main'
+$before = $p.TotalProcessorTime; Start-Sleep 10; $p.Refresh()
+$busy = ($p.TotalProcessorTime - $before).TotalMilliseconds
+Check "an open window rests: $busy ms of CPU in 10 s" ($busy -lt 200)
+Stop-Process $p; Start-Sleep 1
 
 # --- opening files without a key gives a clear error; the second launch hands its file to the first ---
 $files = 'a.xlsx', 'b.docx', 'c.pptx', 'd.xls', 'e.csv' | ForEach-Object { "$env:TEMP\$_" }; $files | ForEach-Object { Set-Content $_ 'x' }

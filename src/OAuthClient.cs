@@ -7,7 +7,7 @@ using System.Text;
 namespace OpenInGoogleDocs
 {
     // The app's OAuth client: client.json next to the app, or the tail of the exe itself.
-    // "Share this app" and the release build append the tail, so nobody else needs Google Cloud.
+    // The release build appends the tail, so nobody else needs Google Cloud.
     static class OAuthClient
     {
         static readonly byte[] Marker = Encoding.ASCII.GetBytes("OGD-OAUTH-CLIENT");
@@ -16,12 +16,12 @@ namespace OpenInGoogleDocs
         public static bool Exists => Load() != null;
 
         public static Dictionary<string, object> Load() =>
-            Parse(ReadText(FilePath)) ?? Parse(Split(File.ReadAllBytes(App.Exe)).json);
+            Parse(ReadText(FilePath)) ?? Parse(Embedded());
 
         // Puts the key next to the app; if there is none, looks for the downloaded JSON in Downloads.
         public static void Adopt()
         {
-            var embedded = Split(File.ReadAllBytes(App.Exe)).json;
+            var embedded = Embedded();
             if (Parse(embedded) != null) { Save(embedded); return; } // an update may bring a new key
             if (Parse(ReadText(FilePath)) != null) return;
 
@@ -41,27 +41,13 @@ namespace OpenInGoogleDocs
             Save(text);
         }
 
-        // An installer for others: this same exe with the key inside. Sign-in and history are not included.
-        public static void WriteShareable(string path)
+        static string Embedded()
         {
-            var json = Encoding.UTF8.GetBytes(Json.Write(new Dictionary<string, object> { ["installed"] = Load() }));
-            using (var output = File.Create(path))
-            {
-                var program = Split(File.ReadAllBytes(App.Exe)).program;
-                output.Write(program, 0, program.Length);
-                output.Write(json, 0, json.Length);
-                output.Write(BitConverter.GetBytes(json.Length), 0, 4);
-                output.Write(Marker, 0, Marker.Length);
-            }
-        }
-
-        static (byte[] program, string json) Split(byte[] exe)
-        {
+            var exe = File.ReadAllBytes(App.Exe);
             int marker = exe.Length - Marker.Length;
-            if (!exe.Skip(marker).SequenceEqual(Marker)) return (exe, null);
+            if (!exe.Skip(marker).SequenceEqual(Marker)) return null;
             int length = BitConverter.ToInt32(exe, marker - 4);
-            int start = marker - 4 - length;
-            return (exe.Take(start).ToArray(), Encoding.UTF8.GetString(exe, start, length));
+            return Encoding.UTF8.GetString(exe, marker - 4 - length, length);
         }
 
         static void Save(string text)

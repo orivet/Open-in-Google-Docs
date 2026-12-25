@@ -23,6 +23,8 @@ namespace OpenInGoogleDocs
 
         void Go(Step next) { step = next; stepTime = 0; }
 
+        protected override bool Moving => step == Step.Installing || step == Step.Waiting || stepTime < 1;
+
         protected override void Animate(float dt)
         {
             stepTime += dt;
@@ -82,7 +84,7 @@ namespace OpenInGoogleDocs
             switch (step)
             {
                 case Step.Ready:
-                    c.Mark(184, 92, 72, (float)Math.Sin(Clock * 2.2) * 1.6f);
+                    c.Mark(184, 92, 72);
                     Heading(c, App.Name, "Open Word, Excel and PowerPoint files straight in Google Docs");
                     c.Button(installed ? "Update" : "Install", x, button, w, 48, Look.Primary, Install, enter: true);
                     break;
@@ -154,6 +156,8 @@ namespace OpenInGoogleDocs
         string status = "", error;
 
         public UninstallWindow() : base(440, 460) { }
+
+        protected override bool Moving => step == Step.Working || stepTime < 1;
 
         protected override void Animate(float dt)
         {

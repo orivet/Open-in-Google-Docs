@@ -105,6 +105,8 @@ namespace OpenInGoogleDocs
             else Next();
         }
 
+        protected override bool Moving => current != null || failures.Count == 0;
+
         protected override void Animate(float dt)
         {
             float value = progress.Total > 0 ? (float)progress.Sent / progress.Total : 0;

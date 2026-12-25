@@ -15,7 +15,7 @@ namespace OpenInGoogleDocs
     {
         // latest.json is attached to every release. The GitHub API would do too, but it allows
         // only 60 requests an hour per IP address, and people behind a VPN share that.
-        static readonly string Releases = App.Hook("OGD_UPDATES") ?? "https://github.com/orivet/Open-in-Google-Docs/releases";
+        static readonly string Releases = App.Hook("OGD_UPDATES") ?? App.Page + "/releases";
         static readonly string Installer = Path.Combine(Path.GetTempPath(), App.Id + "-update.exe");
 
         public string Version;
