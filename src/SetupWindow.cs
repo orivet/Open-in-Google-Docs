@@ -12,9 +12,14 @@ namespace OpenInGoogleDocs
         float stepTime, shown;
         double target;
         string status = "", error;
-        readonly bool update = App.IsInstalled;
+        readonly bool installed = App.IsInstalled, update;
 
-        public SetupWindow() : base(440, 460) { }
+        // update: started by the app itself, so it installs right away and brings the app back.
+        public SetupWindow(bool update = false) : base(440, 460)
+        {
+            this.update = update;
+            if (update) Shown += (_, __) => Install();
+        }
 
         void Go(Step next) { step = next; stepTime = 0; }
 
@@ -31,7 +36,9 @@ namespace OpenInGoogleDocs
             Background(_ => Setup.Install((text, value) => Post(() => { status = text; target = value; })), problem =>
             {
                 if (problem != null) { error = problem; Go(Step.Failed); return; }
-                AfterInstall();
+                if (!update) { AfterInstall(); return; }
+                App.Open(App.InstalledExe);
+                Close();
             });
         }
 
@@ -77,12 +84,12 @@ namespace OpenInGoogleDocs
                 case Step.Ready:
                     c.Mark(184, 92, 72, (float)Math.Sin(Clock * 2.2) * 1.6f);
                     Heading(c, App.Name, "Open Word, Excel and PowerPoint files straight in Google Docs");
-                    c.Button(update ? "Update" : "Install", x, button, w, 48, Look.Primary, Install, enter: true);
+                    c.Button(installed ? "Update" : "Install", x, button, w, 48, Look.Primary, Install, enter: true);
                     break;
 
                 case Step.Installing:
                     c.Mark(184, 92, 72, (float)Math.Sin(Clock * 5) * 3f);
-                    Heading(c, update ? "Updating" : "Installing", null);
+                    Heading(c, installed ? "Updating" : "Installing", null);
                     c.Bar(x, 300, w, 6, shown, Clock);
                     c.Text(status, x, 318, 300, 13, Weight.Medium, Theme.Subtle);
                     c.Text((int)Math.Round(shown * 100) + "%", x, 318, w, 13, Weight.Medium, Theme.Subtle, Align.Right);

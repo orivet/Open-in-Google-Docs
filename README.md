@@ -23,12 +23,13 @@ Requires Windows 10 or 11.
 - A file that hasn't changed isn't uploaded twice: you get the document that's already there.
 - You can also drop files on the app window or its shortcut, several at a time.
 - If the connection drops, the upload picks up where it stopped.
+- The app updates itself: when a new release is out, the app window offers to install it.
 
 Formats: `xlsx`, `xls`, `ods`, `csv`, `docx`, `doc`, `odt`, `rtf`, `pptx`, `ppt`, `odp`.
 
 ## Google access
 
-The app only sees Drive files it created itself (the `drive.file` scope). It has no server: files go straight from your computer to Google. See the [privacy policy](PRIVACY.md).
+The app only sees Drive files it created itself (the `drive.file` scope). It has no server: files go straight from your computer to Google. It also asks GitHub whether there is a newer release. See the [privacy policy](PRIVACY.md).
 
 Uninstall it from **Installed apps** in Windows. That also revokes its Google access. Your documents stay on Drive.
 

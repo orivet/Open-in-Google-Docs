@@ -13,7 +13,10 @@ namespace OpenInGoogleDocs
     {
         const float X = 24, W = 432;
         State state;
-        bool signedIn, hasKey, waiting, opening, dropping;
+        bool signedIn, hasKey, waiting, opening, dropping, checking, updating;
+        Release update;
+        Progress download = new Progress();
+        float downloaded;
         int defaults;
         string notice;
         bool noticeBad;
@@ -25,6 +28,7 @@ namespace OpenInGoogleDocs
             AllowDrop = true;
             // Uploads and Windows settings change in other windows.
             Activated += (_, __) => Reload();
+            Shown += (_, __) => { Release.CleanUp(); CheckForUpdates(quiet: true); };
         }
 
         void Reload()
@@ -36,6 +40,39 @@ namespace OpenInGoogleDocs
         }
 
         void Notify(string text, bool bad = false) { notice = text; noticeBad = bad; noticeUntil = Clock + 6; }
+
+        void CheckForUpdates(bool quiet)
+        {
+            if (checking) return;
+            checking = !quiet;
+            Release found = null;
+            Aside(() => found = Release.Find(), problem =>
+            {
+                checking = false;
+                update = found ?? update;
+                if (quiet) return;
+                if (problem != null) Notify(problem, true);
+                else if (update == null) Notify("You have the latest version, " + App.Version);
+            });
+        }
+
+        void InstallUpdate()
+        {
+            updating = true;
+            downloaded = 0;
+            download = new Progress();
+            Background(cancel => update.Install(cancel, p => Post(() => download = p)), problem =>
+            {
+                updating = false;
+                if (problem == null) Close(); else Notify(problem, true);
+            });
+        }
+
+        protected override void Animate(float dt)
+        {
+            float value = download.Total > 0 ? (float)download.Sent / download.Total : 0;
+            downloaded += (value - downloaded) * Math.Min(1, dt * 10);
+        }
 
         void SignIn()
         {
@@ -114,6 +151,7 @@ namespace OpenInGoogleDocs
         {
             c.Mark(X, 13, 22);
             c.Text(App.Name, X + 32, 14, 260, 14, Weight.SemiBold, Theme.Text);
+            c.Text(App.Version, X + 40 + c.Width(App.Name, 14, Weight.SemiBold), 14.7f, 80, 13, Weight.Medium, Theme.Faint);
 
             Account(c, 60);
             Row(c, 144, "Drive folder", "My Drive / " + App.Name, opening ? "Opening…" : "Open", signedIn ? OpenFolder : (Action)null);
@@ -127,9 +165,13 @@ namespace OpenInGoogleDocs
             {
                 float share = c.Width("Share this app", 13, Weight.SemiBold), exit = c.Width("Sign out", 13, Weight.SemiBold);
                 if (hasKey) c.Button("Share this app", X - 8, 572, share + 16, 32, Look.Link, Share, 13);
+                if (update != null) c.Button("Update to " + update.Version, 175, 572, 130, 32, Look.Secondary, InstallUpdate, 13);
+                else if (checking) c.Text("Checking…", X, 578, W, 13, Weight.SemiBold, Theme.Faint, Align.Center);
+                else c.Button("Check for updates", 170, 572, 140, 32, Look.Link, () => CheckForUpdates(quiet: false), 13);
                 if (signedIn) c.Button("Sign out", X + W - exit - 8, 572, exit + 16, 32, Look.Link, SignOut, 13);
             }
-            if (dropping) Drop(c);
+            if (updating) Updating(c);
+            else if (dropping) Drop(c);
         }
 
         string DefaultsText() =>
@@ -197,9 +239,18 @@ namespace OpenInGoogleDocs
             return local.ToString("MMM d, yyyy");
         }
 
+        void Updating(Canvas c)
+        {
+            c.Cover(480, 620);
+            c.Mark(204, 200, 72, (float)Math.Sin(Clock * 5) * 1.5f);
+            c.Text("Downloading " + update.Version, X, 294, W, 20, Weight.Bold, Theme.Text, Align.Center);
+            c.Bar(X + 48, 346, W - 96, 6, download.Total > 0 ? downloaded : -1, Clock);
+            c.Button("Cancel", 190, 372, 100, 32, Look.Link, () => { Work.Cancel(); updating = false; }, 13);
+        }
+
         void Drop(Canvas c)
         {
-            c.Box(0, 0, 480, 620, 0, Color.FromArgb(235, Theme.Background));
+            c.Cover(480, 620);
             c.Mark(204, 240, 72, (float)Math.Sin(Clock * 5) * 3f);
             c.Text("Drop to upload", X, 334, W, 20, Weight.Bold, Theme.Text, Align.Center);
         }

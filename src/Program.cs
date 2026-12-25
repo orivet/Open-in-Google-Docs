@@ -20,6 +20,7 @@ namespace OpenInGoogleDocs
             Application.EnableVisualStyles();
 
             if (args.FirstOrDefault() == "--uninstall") Uninstall();
+            else if (args.FirstOrDefault() == "--update") Application.Run(new SetupWindow(update: true));
             else if (args.Length > 0) UploadWindow.Open(args);
             else if (App.RunsInstalled) Application.Run(new MainWindow());
             else Application.Run(new SetupWindow());

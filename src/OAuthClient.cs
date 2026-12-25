@@ -21,9 +21,9 @@ namespace OpenInGoogleDocs
         // Puts the key next to the app; if there is none, looks for the downloaded JSON in Downloads.
         public static void Adopt()
         {
-            if (Parse(ReadText(FilePath)) != null) return;
             var embedded = Split(File.ReadAllBytes(App.Exe)).json;
-            if (Parse(embedded) != null) { Save(embedded); return; }
+            if (Parse(embedded) != null) { Save(embedded); return; } // an update may bring a new key
+            if (Parse(ReadText(FilePath)) != null) return;
 
             var downloads = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), "Downloads");
             if (!Directory.Exists(downloads)) return;

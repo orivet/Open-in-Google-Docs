@@ -163,6 +163,13 @@ namespace OpenInGoogleDocs
         // A clickable area with no look of its own; returns how hovered it is.
         public float Area(string id, float x, float y, float w, float h, Action click) => window.Hot(id, new RectangleF(x, y, w, h), click, false);
 
+        // Hides everything drawn so far, clicks included.
+        public void Cover(float w, float h)
+        {
+            Box(0, 0, w, h, 0, Theme.Background);
+            window.ForgetTargets();
+        }
+
         public void Line(Color color, float width, params (float x, float y)[] points)
         {
             using (var pen = new Pen(color, width * s) { StartCap = LineCap.Round, EndCap = LineCap.Round, LineJoin = LineJoin.Round })
@@ -384,6 +391,8 @@ namespace OpenInGoogleDocs
             return hover.TryGetValue(id, out var h) ? h : 0;
         }
 
+        internal void ForgetTargets() => targets.Clear();
+
         string TargetAt(PointF point) => targets.LastOrDefault(t => t.area.Contains(point)).id;
         PointF Logical(Point point) => new PointF(point.X / scale, point.Y / scale);
 
@@ -440,7 +449,14 @@ namespace OpenInGoogleDocs
         protected void Background(Action<CancellationToken> work, Action<string> done)
         {
             Work?.Cancel();
-            var source = Work = new CancellationTokenSource();
+            Start(Work = new CancellationTokenSource(), work, done);
+        }
+
+        // Like Background, but runs beside the main work instead of replacing it.
+        protected void Aside(Action work, Action<string> done) => Start(new CancellationTokenSource(), _ => work(), done);
+
+        void Start(CancellationTokenSource source, Action<CancellationToken> work, Action<string> done)
+        {
             var thread = new Thread(() =>
             {
                 string error = null;
