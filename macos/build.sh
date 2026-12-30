@@ -20,7 +20,7 @@ done
 (cd "$out" && lipo -create $archs -output "$app/Contents/MacOS/OpenInGoogleDocs" && rm $archs)
 
 sed "s/VERSION/$version/" "$root/macos/Info.plist" > "$app/Contents/Info.plist"
-cp "$root"/macos/Resources/*.icns "$root"/res/*.ttf "$root/res/OFL.txt" "$root/LICENSE" "$app/Contents/Resources/"
+cp "$root"/macos/Resources/*.icns "$root"/fonts/*.ttf "$root/fonts/OFL.txt" "$root/LICENSE" "$app/Contents/Resources/"
 [ -z "$client" ] || cp "$client" "$app/Contents/Resources/client.json"
 
 # Ad-hoc signature: Apple silicon doesn't run unsigned code. It names no developer, so Gatekeeper still asks the user.

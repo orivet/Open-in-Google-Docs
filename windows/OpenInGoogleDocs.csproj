@@ -10,7 +10,7 @@
     <Product>Open in Google Docs</Product>
     <Company>orivet</Company>
     <Version>1.3.0</Version>
-    <ApplicationIcon>res/app.ico</ApplicationIcon>
+    <ApplicationIcon>Resources/app.ico</ApplicationIcon>
     <ApplicationManifest>app.manifest</ApplicationManifest>
     <DebugType>none</DebugType>
     <Optimize>true</Optimize>
@@ -20,8 +20,8 @@
     <DefineConstants Condition="'$(TestHooks)'=='1'">$(DefineConstants);TEST</DefineConstants>
   </PropertyGroup>
   <ItemGroup>
-    <Compile Include="src/*.cs" />
-    <EmbeddedResource Include="res/*.ttf;res/*.ico" LogicalName="%(Filename)%(Extension)" />
+    <Compile Include="Sources/*.cs" />
+    <EmbeddedResource Include="../fonts/*.ttf;Resources/*.ico" LogicalName="%(Filename)%(Extension)" />
     <PackageReference Include="Microsoft.NETFramework.ReferenceAssemblies" Version="1.0.3" PrivateAssets="all" />
     <Reference Include="System.Windows.Forms" />
     <Reference Include="System.Drawing" />

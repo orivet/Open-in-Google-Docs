@@ -1,4 +1,4 @@
-"""Builds the embedded fonts in res/ from the variable Inter font.
+"""Builds the embedded fonts in fonts/ from the variable Inter font. Run from the repository root.
 
     python tools/fonts.py "Inter[opsz,wght].ttf"
 
@@ -35,4 +35,4 @@ for weight, name in ((500, "Medium"), (600, "SemiBold"), (700, "Bold")):
     os2.usWinAscent = os2.sTypoAscender = hhea.ascent
     os2.usWinDescent, os2.sTypoDescender = -hhea.descent, hhea.descent
     os2.sTypoLineGap = hhea.lineGap = 0
-    font.save(f"res/{name}.ttf")
+    font.save(f"fonts/{name}.ttf")

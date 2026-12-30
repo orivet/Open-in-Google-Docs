@@ -3,6 +3,5 @@ obj/
 out/
 shots/
 *.exe
-tools/preview.png
 client_secret*.json
 client.json
