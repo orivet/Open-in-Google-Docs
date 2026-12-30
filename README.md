@@ -53,8 +53,8 @@ Your documents stay on Drive.
 ## Build
 
 ```
-dotnet build -c Release -o out     # Windows
-macos/build.sh 1.0.0 out           # macOS, needs the Xcode command line tools
+dotnet build windows -c Release -o out   # Windows
+macos/build.sh 1.0.0 out                 # macOS, needs the Xcode command line tools
 ```
 
 A build of your own needs its own Google OAuth client of the Desktop app type; the app asks for the JSON on first run. Builds in Releases already include one.
@@ -63,4 +63,4 @@ GitHub Actions publishes a release for every `v*` tag, taking the client from th
 
 ---
 
-[MIT License](LICENSE). Not affiliated with Google. The [Inter](https://rsms.me/inter/) font is licensed under the [OFL](res/OFL.txt).
+[MIT License](LICENSE). Not affiliated with Google. The [Inter](https://rsms.me/inter/) font is licensed under the [OFL](fonts/OFL.txt).

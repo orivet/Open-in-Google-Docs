@@ -1,11 +1,11 @@
-"""Draws the app and file-type icons into res/. Run from the repository root."""
+"""Draws the app and file-type icons for Windows and macOS. Run from the repository root."""
 import io, math
 from PIL import Image, ImageDraw
 S = 1024
 def canvas():
     im = Image.new("RGBA", (S, S), (0, 0, 0, 0)); return im, ImageDraw.Draw(im)
 def app():
-    """The app mark: a page with an arrow leaving it. Keep in sync with Canvas.Mark in src/Ui.cs."""
+    """The app mark: a page with an arrow leaving it. Keep in sync with Canvas.Mark in windows/Sources/Ui.cs."""
     im, d = canvas(); u = S / 64; W, K, w = "#f5f6f8", "#17181b", 6
     d.rounded_rectangle((0, 0, S - 1, S - 1), 20 * u, fill=W)
     def dot(x, y): d.ellipse(((x - w / 2) * u, (y - w / 2) * u, (x + w / 2) * u, (y + w / 2) * u), fill=K)
@@ -45,7 +45,7 @@ def save(im, name):
     head, body, offset = struct.pack("<HHH", 0, 1, len(entries)), b"", 6 + 16 * len(entries)
     for n, data in entries:
         head += struct.pack("<BBBBHHII", n % 256, n % 256, 0, 0, 1, 32, len(data), offset + len(body)); body += data
-    open("res/" + name, "wb").write(head + body)
+    open("windows/Resources/" + name, "wb").write(head + body)
 all_ = {"app.ico": app(), "sheet.ico": tile("#16a34a", "sheet"), "doc.ico": tile("#4f6df5", "doc"), "slides.ico": tile("#ea7a17", "slides")}
 for n, im in all_.items():
     save(im, n)
